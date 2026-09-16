@@ -96,3 +96,6 @@ omit = [
 [tool.coverage.report]
 fail_under = 85
 show_missing = true
+
+[tool.vercel]
+entrypoint = "src:app"
