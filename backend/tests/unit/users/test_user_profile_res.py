@@ -15,6 +15,7 @@ def test_user_profile_res_unwraps_domain_value_objects():
         name=PersonName("Avneesh Mahajan"),
         picture=HttpsUrl("https://lh3.googleusercontent.com/a/example"),
         role="user",
+        is_active=True,
         receive_updates=True,
         login_methods=["google"],
     )
@@ -25,6 +26,7 @@ def test_user_profile_res_unwraps_domain_value_objects():
     assert res.project_id == project_id
     assert res.name == "Avneesh Mahajan"
     assert res.picture == "https://lh3.googleusercontent.com/a/example"
+    assert res.is_active is True
 
 
 def test_user_profile_res_preserves_none_optional_fields():
@@ -33,6 +35,7 @@ def test_user_profile_res_preserves_none_optional_fields():
         email=EmailAddress("user@example.com"),
         name=None,
         picture=None,
+        is_active=False,
         receive_updates=False,
         login_methods=["local"],
     )
@@ -41,3 +44,4 @@ def test_user_profile_res_preserves_none_optional_fields():
 
     assert res.name is None
     assert res.picture is None
+    assert res.is_active is False

@@ -14,6 +14,7 @@ class UserProfileRes(BaseModel):
     name: str | None = None
     picture: str | None = None
     role: str | None = None
+    is_active: bool = True
     receive_updates: bool
     login_methods: list[str]
     model_config = ConfigDict(from_attributes=True)
