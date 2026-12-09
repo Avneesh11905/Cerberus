@@ -100,6 +100,37 @@ class ProjectUserOAuthCallbackUseCase[SessionType, RequestType]:
                 project_id=user.project_id,
             )
 
+    async def _issue_session_tokens(
+        self,
+        user: UserIdentity,
+        command: ProjectUserOAuthCallbackCommand,
+    ) -> tuple[str, str]:
+        """Issue refresh and RS256 project-signed access tokens for an authenticated user."""
+        family_id = uuid7()
+        refresh_token = await self.uow.refresh_token_repo.create(
+            user.id,
+            family_id=family_id,
+            auth_provider=command.provider,
+            client_meta=command.client_meta,
+        )
+
+        custom_claims = await self._claims_provider.get_custom_claims(self.uow, user.id)
+        combined_claims: dict[str, object] = {"family_id": str(family_id)}
+        if custom_claims:
+            combined_claims.update(custom_claims)
+
+        private_key_override = (
+            await self.uow.project_query_repo.get_private_key(command.project_id)
+            if command.project_id
+            else None
+        )
+        access_token = self._access_token.create(
+            user,
+            extra_claims=combined_claims,
+            private_key_override=private_key_override,
+        )
+        return refresh_token, access_token
+
     async def execute(
         self, command: ProjectUserOAuthCallbackCommand
     ) -> tuple[UserIdentity, str, str, bool, HttpsUrl | None]:
@@ -147,22 +178,8 @@ class ProjectUserOAuthCallbackUseCase[SessionType, RequestType]:
                     user.id, name=name, picture=str(picture) if picture else None
                 )
 
-                family_id = uuid7()
-                refresh_token = await self.uow.refresh_token_repo.create(
-                    user.id,
-                    family_id=family_id,
-                    auth_provider=command.provider,
-                    client_meta=command.client_meta,
-                )
-
-                custom_claims = await self._claims_provider.get_custom_claims(
-                    self.uow, user.id
-                )
-                combined_claims: dict[str, object] = {"family_id": str(family_id)}
-                if custom_claims:
-                    combined_claims.update(custom_claims)
-                access_token = self._access_token.create(
-                    user, extra_claims=combined_claims
+                refresh_token, access_token = await self._issue_session_tokens(
+                    user, command
                 )
 
                 return user, refresh_token, access_token, False, fallback_frontend_url
@@ -192,22 +209,8 @@ class ProjectUserOAuthCallbackUseCase[SessionType, RequestType]:
                     user.id, name=name, picture=str(picture) if picture else None
                 )
 
-                family_id = uuid7()
-                refresh_token = await self.uow.refresh_token_repo.create(
-                    user.id,
-                    family_id=family_id,
-                    auth_provider=command.provider,
-                    client_meta=command.client_meta,
-                )
-
-                custom_claims = await self._claims_provider.get_custom_claims(
-                    self.uow, user.id
-                )
-                combined_claims_email: dict[str, object] = {"family_id": str(family_id)}
-                if custom_claims:
-                    combined_claims_email.update(custom_claims)
-                access_token = self._access_token.create(
-                    user, extra_claims=combined_claims_email
+                refresh_token, access_token = await self._issue_session_tokens(
+                    user, command
                 )
 
                 return user, refresh_token, access_token, False, fallback_frontend_url
@@ -221,29 +224,8 @@ class ProjectUserOAuthCallbackUseCase[SessionType, RequestType]:
                 project_id=command.project_id,
                 role=role,
             )
-            family_id = uuid7()
-            refresh_token = await self.uow.refresh_token_repo.create(
-                new_user.id,
-                family_id=family_id,
-                auth_provider=command.provider,
-                client_meta=command.client_meta,
-            )
-
-            custom_claims = await self._claims_provider.get_custom_claims(
-                self.uow, new_user.id
-            )
-            combined_claims_new: dict[str, object] = {"family_id": str(family_id)}
-            if custom_claims:
-                combined_claims_new.update(custom_claims)
-            private_key_override = (
-                await self.uow.project_query_repo.get_private_key(command.project_id)
-                if command.project_id
-                else None
-            )
-            access_token = self._access_token.create(
-                new_user,
-                extra_claims=combined_claims_new,
-                private_key_override=private_key_override,
+            refresh_token, access_token = await self._issue_session_tokens(
+                new_user, command
             )
 
             await self._email_sender.send_welcome_email(

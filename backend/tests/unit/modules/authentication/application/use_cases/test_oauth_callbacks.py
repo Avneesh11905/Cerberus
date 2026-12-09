@@ -85,6 +85,7 @@ async def test_project_oauth_exact_match(project_use_case, mocks):
 
     # Provider match found
     mocks["uow"].user_query_repo.find_by_oauth.return_value = user
+    mocks["uow"].project_query_repo.get_private_key.return_value = "proj-private-key"
     mocks["uow"].refresh_token_repo.create.return_value = "refresh_token"
     mocks["claims_provider"].get_custom_claims.return_value = {}
     mocks["access_token"].create.return_value = "access_token"
@@ -96,6 +97,10 @@ async def test_project_oauth_exact_match(project_use_case, mocks):
     assert is_new is False
     assert rt == "refresh_token"
     assert at == "access_token"
+    assert (
+        mocks["access_token"].create.call_args.kwargs["private_key_override"]
+        == "proj-private-key"
+    )
 
 
 @pytest.mark.asyncio
@@ -122,6 +127,7 @@ async def test_project_oauth_email_match(project_use_case, mocks):
     # Provider match NOT found, but email match IS found
     mocks["uow"].user_query_repo.find_by_oauth.return_value = None
     mocks["uow"].user_query_repo.find_by_email.return_value = user
+    mocks["uow"].project_query_repo.get_private_key.return_value = "proj-private-key"
     mocks["uow"].refresh_token_repo.create.return_value = "refresh_token"
     mocks["claims_provider"].get_custom_claims.return_value = {}
     mocks["access_token"].create.return_value = "access_token"
@@ -132,6 +138,10 @@ async def test_project_oauth_email_match(project_use_case, mocks):
     assert user_ret.id == user.id
     assert is_new is False
     mocks["uow"].user_command_repo.link_oauth_account.assert_called_once()
+    assert (
+        mocks["access_token"].create.call_args.kwargs["private_key_override"]
+        == "proj-private-key"
+    )
 
 
 @pytest.mark.asyncio
@@ -155,6 +165,7 @@ async def test_project_oauth_new_user(project_use_case, mocks):
     # NOT found anywhere
     mocks["uow"].user_query_repo.find_by_oauth.return_value = None
     mocks["uow"].user_query_repo.find_by_email.return_value = None
+    mocks["uow"].project_query_repo.get_private_key.return_value = "proj-private-key"
     mocks["uow"].user_command_repo.create_user_with_oauth.return_value = new_user
     mocks["uow"].refresh_token_repo.create.return_value = "refresh_token"
     mocks["claims_provider"].get_custom_claims.return_value = {}
@@ -165,6 +176,10 @@ async def test_project_oauth_new_user(project_use_case, mocks):
     assert user_ret.id == new_user.id
     assert is_new is True
     mocks["uow"].user_command_repo.create_user_with_oauth.assert_called_once()
+    assert (
+        mocks["access_token"].create.call_args.kwargs["private_key_override"]
+        == "proj-private-key"
+    )
 
 
 @pytest.mark.asyncio
