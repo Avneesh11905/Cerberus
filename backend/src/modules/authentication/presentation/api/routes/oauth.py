@@ -1,7 +1,10 @@
+from urllib.parse import urlencode
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
+
+from src.core.config import get_settings
 
 from src.modules.authentication.application.commands import (
     OAuthExchangeCommand,
@@ -10,7 +13,10 @@ from src.modules.authentication.application.commands import (
     TenantOAuthCallbackCommand,
     TenantOAuthLoginUrlQuery,
 )
-from src.modules.authentication.domain.exceptions import OAuthFailedException
+from src.modules.authentication.domain.exceptions import (
+    AccountDisabledException,
+    OAuthFailedException,
+)
 from src.modules.authentication.presentation.api.dependencies.project import (
     RequiredProjectIdDep,
 )
@@ -84,13 +90,22 @@ async def oauth_callback(
         request=request,
         client_meta=client_meta,
     )
-    (
-        user,
-        refresh_token,
-        access_token,
-        is_new_user,
-        fallback_frontend_url,
-    ) = await usecase.execute(command)
+    try:
+        (
+            user,
+            refresh_token,
+            access_token,
+            is_new_user,
+            fallback_frontend_url,
+        ) = await usecase.execute(command)
+    except AccountDisabledException:
+        frontend_url = (
+            request.session.pop("oauth_tenant_url", None)
+            or get_settings().url.FRONTEND_URL
+        ).rstrip("/")
+        request.session.pop("oauth_project_id", None)
+        query = urlencode({"error": "Account is disabled."})
+        return RedirectResponse(url=f"{frontend_url}/oauth/callback?{query}")
 
     frontend_url = request.session.get("oauth_tenant_url")
 
@@ -112,7 +127,7 @@ async def oauth_callback(
         is_new_user=is_new_user,
         access_token=access_token,
         user_id=str(user.id),
-        frontend_url=frontend_url,
+        frontend_url=str(frontend_url) if frontend_url else None,
     )
 
 

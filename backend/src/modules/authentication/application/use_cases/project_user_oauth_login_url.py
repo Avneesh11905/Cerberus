@@ -65,6 +65,8 @@ class ProjectUserOAuthLoginUrlUseCase[SessionType, RequestType]:
             }
             if origin and origin in allowed_origins:
                 session_data["oauth_tenant_url"] = origin
+            elif project.frontend_url:
+                session_data["oauth_tenant_url"] = str(project.frontend_url).rstrip("/")
 
             nonce = secrets.token_urlsafe(16)
             session_data["oauth_state"] = {
