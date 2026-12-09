@@ -204,12 +204,16 @@ jobs:
           cache-to: type=registry,ref=${{ env.BACKEND_IMAGE_NAME }}:buildcache,mode=max
 
   backend-deploy:
-    needs: [changes, backend-build]
+    needs: [changes, python-ci, backend-build]
     if: |
-      always() &&
+      !failure() &&
+      !cancelled() &&
+      needs.changes.result == 'success' &&
       github.ref == 'refs/heads/main' &&
       (needs.changes.outputs.deploy == 'true' ||
       github.event_name == 'workflow_dispatch') &&
+      (needs.python-ci.result == 'success' ||
+      needs.python-ci.result == 'skipped') &&
       (needs.backend-build.result == 'success' ||
       needs.backend-build.result == 'skipped')
     runs-on: [self-hosted, home-server]
