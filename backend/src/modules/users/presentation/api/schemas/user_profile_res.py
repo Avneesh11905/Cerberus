@@ -24,3 +24,13 @@ class UserProfileRes(BaseModel):
         if hasattr(v, "value"):
             return str(v.value)
         return str(v)
+
+    @field_validator("name", "picture", mode="before")
+    @classmethod
+    def extract_optional_value_object(cls, v: Any) -> str | None:
+        if v is None:
+            return None
+        if hasattr(v, "value"):
+            val = v.value
+            return str(val) if val is not None else None
+        return str(v)
