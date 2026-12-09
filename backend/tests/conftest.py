@@ -198,6 +198,7 @@ async def client(db_session) -> AsyncGenerator:
                 self.project_query_repo = SQLProjectQueryRepositoryAdapter(
                     self.session, self.encryption_adapter
                 )
+                self.project_key_repo = self.project_query_repo
                 self.project_command_repo = SQLProjectCommandRepositoryAdapter(
                     self.session, self.encryption_adapter
                 )

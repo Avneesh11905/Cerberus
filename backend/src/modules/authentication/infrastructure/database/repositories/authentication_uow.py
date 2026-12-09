@@ -44,7 +44,8 @@ class SQLAuthUnitOfWork(SQLAlchemyUoWAdapter):
             lifetime_days=7,  # from get_settings().core get_settings().token, but we can't import easily, or we inject it
             cache=self.cache,
         )
-        self.project_key_repo = SQLProjectQueryRepositoryAdapter(
+        self.project_query_repo = SQLProjectQueryRepositoryAdapter(
             self.session, self.encryption_adapter
         )
+        self.project_key_repo = self.project_query_repo
         return self
