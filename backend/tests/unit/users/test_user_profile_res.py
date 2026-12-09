@@ -1,3 +1,4 @@
+from datetime import datetime, UTC
 from uuid import uuid4
 
 from src.modules.projects.domain.entities.project_user import ProjectUser
@@ -16,6 +17,7 @@ def test_user_profile_res_unwraps_domain_value_objects():
         picture=HttpsUrl("https://lh3.googleusercontent.com/a/example"),
         role="user",
         is_active=True,
+        last_login=datetime(2026, 12, 9, 15, 30, tzinfo=UTC),
         receive_updates=True,
         login_methods=["google"],
     )
@@ -27,6 +29,7 @@ def test_user_profile_res_unwraps_domain_value_objects():
     assert res.name == "Avneesh Mahajan"
     assert res.picture == "https://lh3.googleusercontent.com/a/example"
     assert res.is_active is True
+    assert res.last_login == datetime(2026, 12, 9, 15, 30, tzinfo=UTC)
 
 
 def test_user_profile_res_preserves_none_optional_fields():
@@ -45,3 +48,4 @@ def test_user_profile_res_preserves_none_optional_fields():
     assert res.name is None
     assert res.picture is None
     assert res.is_active is False
+    assert res.last_login is None

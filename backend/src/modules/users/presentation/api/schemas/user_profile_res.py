@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -15,6 +16,7 @@ class UserProfileRes(BaseModel):
     picture: str | None = None
     role: str | None = None
     is_active: bool = True
+    last_login: datetime | None = None
     receive_updates: bool
     login_methods: list[str]
     model_config = ConfigDict(from_attributes=True)

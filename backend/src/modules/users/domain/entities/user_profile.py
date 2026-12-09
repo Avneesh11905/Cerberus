@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from datetime import datetime
 from uuid import UUID
 
 from src.modules.authorization.domain.enums import GlobalRole
@@ -21,6 +22,7 @@ class UserProfile:
     picture: HttpsUrl | None = None
     receive_updates: bool
     is_active: bool = True
+    last_login: datetime | None = None
     login_methods: list[str] = field(default_factory=list)
     custom_claims: dict = field(default_factory=dict)
 

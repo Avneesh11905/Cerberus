@@ -42,6 +42,7 @@ class SQLUserProfileRepositoryAdapter(UserProfileRepositoryPort):
             picture=HttpsUrl(user.picture) if user.picture else None,
             receive_updates=user.receive_updates,
             is_active=user.is_active,
+            last_login=user.updated_at,
             login_methods=methods,
             custom_claims=user.custom_claims,
         )
@@ -83,6 +84,7 @@ class SQLUserProfileRepositoryAdapter(UserProfileRepositoryPort):
             picture=HttpsUrl(cast(str, tenant.picture)) if tenant.picture else None,
             receive_updates=tenant.receive_updates,
             is_active=tenant.is_active,
+            last_login=tenant.updated_at,
             login_methods=methods,
             custom_claims={},
         )
@@ -132,6 +134,7 @@ class SQLUserProfileRepositoryAdapter(UserProfileRepositoryPort):
             picture=HttpsUrl(cast(str, tenant.picture)) if tenant.picture else None,
             receive_updates=tenant.receive_updates,
             is_active=tenant.is_active,
+            last_login=tenant.updated_at,
             login_methods=methods,
             custom_claims={},
         )
