@@ -44,7 +44,5 @@ class UpdateProjectClaimsUseCase(BaseProjectUseCase):
             project.updated_at = datetime.now(UTC)
 
             saved = await self.uow.project_command_repo.save(project)
-            await self.cache.delete_key(
-                f"project:{command.project_id}:command.default_claims"
-            )
+            await self.cache.delete_key(f"project:{command.project_id}:default_claims")
             return UpdateProjectClaimsDTO(project=saved)

@@ -135,7 +135,7 @@ async def test_update_project_claims(uow_mock):
 
     assert dto.project == project
     assert project.default_claims == {"custom": "val"}
-    cache.delete_key.assert_called_once()
+    cache.delete_key.assert_called_once_with(f"project:{proj_id}:default_claims")
 
     # 2. Too many claims
     try:
