@@ -1,3 +1,4 @@
+import dataclasses
 from uuid6 import uuid7
 
 from src.modules.authentication.application.commands import (
@@ -19,6 +20,7 @@ from src.modules.authentication.domain.entities import UserIdentity
 from src.modules.authorization.application.services.role_provisioning import (
     RoleProvisioningService,
 )
+from src.shared.application.ports import AnalyticsEventPort
 from src.shared.domain.entities import ClientMetadata
 from src.shared.domain.value_objects import HttpsUrl
 
@@ -51,6 +53,7 @@ class ProjectUserOAuthCallbackUseCase[SessionType, RequestType]:
         claims_provider: ClaimsProviderPort,
         oauth_service: OAuthServicePort[RequestType],
         role_provisioning: RoleProvisioningService,
+        analytics: AnalyticsEventPort | None = None,
     ):
         self.uow = uow
         self._email_sender = email_sender
@@ -58,6 +61,7 @@ class ProjectUserOAuthCallbackUseCase[SessionType, RequestType]:
         self._claims_provider = claims_provider
         self._oauth_service = oauth_service
         self._role_provisioning = role_provisioning
+        self._analytics = analytics
 
     async def _check_new_login(
         self,
@@ -131,6 +135,23 @@ class ProjectUserOAuthCallbackUseCase[SessionType, RequestType]:
         )
         return refresh_token, access_token
 
+    def _record_auth_event(
+        self,
+        event_type: str,
+        user: UserIdentity,
+        command: ProjectUserOAuthCallbackCommand,
+    ) -> None:
+        if not self._analytics:
+            return
+        self._analytics.record_event(
+            event_type=event_type,
+            project_id=command.project_id,
+            user_id=user.id,
+            metadata=dataclasses.asdict(command.client_meta)
+            if command.client_meta
+            else None,
+        )
+
     async def execute(
         self, command: ProjectUserOAuthCallbackCommand
     ) -> tuple[UserIdentity, str, str, bool, HttpsUrl | None]:
@@ -181,6 +202,7 @@ class ProjectUserOAuthCallbackUseCase[SessionType, RequestType]:
                 refresh_token, access_token = await self._issue_session_tokens(
                     user, command
                 )
+                self._record_auth_event("LOGIN_SUCCESS", user, command)
 
                 return user, refresh_token, access_token, False, fallback_frontend_url
             # Step 2: Check if a user with this email already exists (account linking)
@@ -212,6 +234,7 @@ class ProjectUserOAuthCallbackUseCase[SessionType, RequestType]:
                 refresh_token, access_token = await self._issue_session_tokens(
                     user, command
                 )
+                self._record_auth_event("LOGIN_SUCCESS", user, command)
 
                 return user, refresh_token, access_token, False, fallback_frontend_url
             # Step 3: Create brand new user
@@ -227,6 +250,8 @@ class ProjectUserOAuthCallbackUseCase[SessionType, RequestType]:
             refresh_token, access_token = await self._issue_session_tokens(
                 new_user, command
             )
+            self._record_auth_event("REGISTRATION", new_user, command)
+            self._record_auth_event("LOGIN_SUCCESS", new_user, command)
 
             await self._email_sender.send_welcome_email(
                 new_user.email.value,

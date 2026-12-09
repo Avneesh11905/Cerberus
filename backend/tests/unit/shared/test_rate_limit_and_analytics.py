@@ -166,3 +166,40 @@ def test_429_dev_mode(test_app, rate_limiter_mock):
     response = client.get("/test")
     assert response.status_code == 429
     assert "Try again" in response.json()["detail"]
+
+
+def test_api_request_records_project_and_user_ids_from_jwt(test_app, analytics_mock):
+    from uuid import uuid4
+    import jwt
+
+    pid = uuid4()
+    uid = uuid4()
+    token = jwt.encode(
+        {"project_id": str(pid), "sub": str(uid)},
+        "a_secret_key_that_is_at_least_32_bytes_long!",
+        algorithm="HS256",
+    )
+    client = TestClient(test_app)
+    response = client.get("/test", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+    analytics_mock.record_event.assert_called_once()
+    kwargs = analytics_mock.record_event.call_args.kwargs
+    assert kwargs["event_type"] == "API_REQUEST"
+    assert kwargs["project_id"] == pid
+    assert kwargs["user_id"] == uid
+
+
+def test_api_request_records_project_id_from_api_key(
+    test_app, analytics_mock, cache_mock
+):
+    from uuid import uuid4
+
+    pid = uuid4()
+    cache_mock.get_string.return_value = str(pid)
+    client = TestClient(test_app)
+    response = client.get("/test", headers={"x-cerberus-api-key": "cerb_test_key"})
+    assert response.status_code == 200
+    analytics_mock.record_event.assert_called_once()
+    kwargs = analytics_mock.record_event.call_args.kwargs
+    assert kwargs["event_type"] == "API_REQUEST"
+    assert kwargs["project_id"] == pid

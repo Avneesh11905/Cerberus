@@ -88,6 +88,7 @@ def get_project_user_oauth_callback_usecase(
         claims_provider=app_container.claims_provider,
         oauth_service=app_container.oauth_service,
         role_provisioning=app_container.role_provisioning,
+        analytics=app_container.analytics_adapter,
     )
 
 

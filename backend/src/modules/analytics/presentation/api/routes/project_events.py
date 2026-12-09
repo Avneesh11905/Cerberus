@@ -61,6 +61,7 @@ async def project_analytics_stream(
         metrics = [_serialize_metric(m) for m in result.metrics]
 
         yield ServerSentEvent(
+            event="project_metrics_update",
             data=json.dumps({"metrics": metrics, "totals": result.totals}),
         )
 
@@ -68,7 +69,10 @@ async def project_analytics_stream(
         channel = f"analytics:project:{project_id}"
         try:
             async for data in subscriber.subscribe(channel):
-                yield ServerSentEvent(data=json.dumps(data))
+                yield ServerSentEvent(
+                    event="project_metrics_update",
+                    data=json.dumps(data),
+                )
         except asyncio.CancelledError:
             pass
 

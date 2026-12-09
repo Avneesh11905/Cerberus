@@ -28,6 +28,7 @@ def mocks():
         "claims_provider": AsyncMock(),
         "oauth_service": AsyncMock(),
         "role_provisioning": AsyncMock(),
+        "analytics": MagicMock(),
     }
 
 
@@ -40,6 +41,7 @@ def project_use_case(mocks):
         claims_provider=mocks["claims_provider"],
         oauth_service=mocks["oauth_service"],
         role_provisioning=mocks["role_provisioning"],
+        analytics=mocks["analytics"],
     )
 
 
@@ -101,6 +103,16 @@ async def test_project_oauth_exact_match(project_use_case, mocks):
         mocks["access_token"].create.call_args.kwargs["private_key_override"]
         == "proj-private-key"
     )
+    mocks["analytics"].record_event.assert_called_once()
+    assert (
+        mocks["analytics"].record_event.call_args.kwargs["event_type"]
+        == "LOGIN_SUCCESS"
+    )
+    assert (
+        mocks["analytics"].record_event.call_args.kwargs["project_id"]
+        == command.project_id
+    )
+    assert mocks["analytics"].record_event.call_args.kwargs["user_id"] == user.id
 
 
 @pytest.mark.asyncio
@@ -142,6 +154,16 @@ async def test_project_oauth_email_match(project_use_case, mocks):
         mocks["access_token"].create.call_args.kwargs["private_key_override"]
         == "proj-private-key"
     )
+    mocks["analytics"].record_event.assert_called_once()
+    assert (
+        mocks["analytics"].record_event.call_args.kwargs["event_type"]
+        == "LOGIN_SUCCESS"
+    )
+    assert (
+        mocks["analytics"].record_event.call_args.kwargs["project_id"]
+        == command.project_id
+    )
+    assert mocks["analytics"].record_event.call_args.kwargs["user_id"] == user.id
 
 
 @pytest.mark.asyncio
@@ -180,6 +202,14 @@ async def test_project_oauth_new_user(project_use_case, mocks):
         mocks["access_token"].create.call_args.kwargs["private_key_override"]
         == "proj-private-key"
     )
+    event_types = [
+        call.kwargs["event_type"]
+        for call in mocks["analytics"].record_event.call_args_list
+    ]
+    assert event_types == ["REGISTRATION", "LOGIN_SUCCESS"]
+    for call in mocks["analytics"].record_event.call_args_list:
+        assert call.kwargs["project_id"] == command.project_id
+        assert call.kwargs["user_id"] == new_user.id
 
 
 @pytest.mark.asyncio

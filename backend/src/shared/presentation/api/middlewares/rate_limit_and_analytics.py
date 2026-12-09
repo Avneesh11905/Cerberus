@@ -1,4 +1,5 @@
 import time
+from uuid import UUID
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
@@ -53,6 +54,46 @@ class RateLimitAndAnalyticsMiddleware(BaseHTTPMiddleware):
         self.default_count, self.default_window = parse_rate(default_rate)
         self.auth_count, self.auth_window = parse_rate(auth_rate)
 
+    async def _extract_project_and_user_ids(
+        self, request: Request
+    ) -> tuple[str | None, str | None]:
+        project_id: str | None = None
+        user_id: str | None = None
+
+        auth_header = request.headers.get("authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            token = auth_header.split(" ")[1]
+            try:
+                import jwt
+
+                payload = jwt.decode(token, options={"verify_signature": False})
+                raw_pid = payload.get("project_id")
+                raw_sub = payload.get("sub")
+                project_id = str(raw_pid) if raw_pid else None
+                user_id = str(raw_sub) if raw_sub else None
+            except Exception as e:
+                await logger.debug(
+                    f"Failed to decode JWT for rate limit project extraction: {e}"
+                )
+        else:
+            project_id = await self._lookup_project_id_by_api_key(request)
+
+        return project_id, user_id
+
+    async def _lookup_project_id_by_api_key(self, request: Request) -> str | None:
+        api_key = request.headers.get("x-cerberus-api-key")
+        if not api_key:
+            return None
+        try:
+            import hashlib
+
+            key_hash = hashlib.sha256(api_key.encode()).hexdigest()
+            cache_key = f"api_key_hash:{key_hash}"
+            return await self.cache.get_string(cache_key)
+        except Exception as e:
+            await logger.error(f"Failed to fetch API key hash from cache: {e}")
+            return None
+
     async def dispatch(self, request: Request, call_next):
         start_time = time.time()
         request.state.is_challenged = False
@@ -63,44 +104,27 @@ class RateLimitAndAnalyticsMiddleware(BaseHTTPMiddleware):
         elif "x-forwarded-for" in request.headers:
             ip = request.headers["x-forwarded-for"].split(",")[0].strip()
 
+        project_id, user_id = await self._extract_project_and_user_ids(request)
+
         if not self.rate_limit_settings.ENABLED:
             response = await call_next(request)
-            self._emit_api_request(request, response, start_time, ip)
+            if not project_id:
+                project_id = await self._lookup_project_id_by_api_key(request)
+            self._emit_api_request(
+                request, response, start_time, ip, project_id, user_id
+            )
             return response
 
         path = request.url.path
         is_auth_route = "/auth/" in path
 
-        project_id = None
-        auth_header = request.headers.get("authorization")
-        if auth_header and auth_header.startswith("Bearer "):
-            token = auth_header.split(" ")[1]
-            try:
-                import jwt
-
-                payload = jwt.decode(token, options={"verify_signature": False})
-                project_id = payload.get("project_id")
-            except Exception as e:
-                await logger.debug(
-                    f"Failed to decode JWT for rate limit project extraction: {e}"
-                )
-        else:
-            api_key = request.headers.get("x-cerberus-api-key")
-            if api_key:
-                try:
-                    import hashlib
-
-                    key_hash = hashlib.sha256(api_key.encode()).hexdigest()
-                    cache_key = f"api_key_hash:{key_hash}"
-                    project_id = await self.cache.get_string(cache_key)
-                except Exception as e:
-                    await logger.error(f"Failed to fetch API key hash from cache: {e}")
-
         if project_id and getattr(request.app.state, "project_environments", None):
             env = request.app.state.project_environments.get(str(project_id))
             if env == "development":
                 response = await call_next(request)
-                self._emit_api_request(request, response, start_time, ip)
+                self._emit_api_request(
+                    request, response, start_time, ip, project_id, user_id
+                )
                 return response
 
         limit = self.auth_count if is_auth_route else self.default_count
@@ -139,10 +163,20 @@ class RateLimitAndAnalyticsMiddleware(BaseHTTPMiddleware):
             response.headers["X-RateLimit-Remaining"] = str(remaining)
             response.headers["X-RateLimit-Reset"] = str(reset_time)
 
-        self._emit_api_request(request, response, start_time, ip)
+        if not project_id:
+            project_id = await self._lookup_project_id_by_api_key(request)
+        self._emit_api_request(request, response, start_time, ip, project_id, user_id)
         return response
 
-    def _emit_api_request(self, request: Request, response, start_time: float, ip: str):
+    def _emit_api_request(
+        self,
+        request: Request,
+        response,
+        start_time: float,
+        ip: str,
+        project_id: str | None = None,
+        user_id: str | None = None,
+    ):
         path = request.url.path
         if (
             path in ("/health", "/metrics", "/favicon.ico")
@@ -163,4 +197,23 @@ class RateLimitAndAnalyticsMiddleware(BaseHTTPMiddleware):
             "user_agent": request.headers.get("user-agent", ""),
         }
 
-        self.analytics.record_event(event_type="API_REQUEST", metadata=metadata)
+        parsed_project_id: UUID | None = None
+        if project_id:
+            try:
+                parsed_project_id = UUID(str(project_id))
+            except ValueError:
+                parsed_project_id = None
+
+        parsed_user_id: UUID | None = None
+        if parsed_project_id and user_id:
+            try:
+                parsed_user_id = UUID(str(user_id))
+            except ValueError:
+                parsed_user_id = None
+
+        self.analytics.record_event(
+            event_type="API_REQUEST",
+            project_id=parsed_project_id,
+            user_id=parsed_user_id,
+            metadata=metadata,
+        )
