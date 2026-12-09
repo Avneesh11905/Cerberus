@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Self
 
 from pydantic import model_validator
 from pydantic_settings import SettingsConfigDict
@@ -15,7 +16,7 @@ class SecuritySettings(_BaseSettings):
     JWT_PUBLIC_KEY_PATH: str = ""
 
     @model_validator(mode="after")
-    def load_keys(self) -> SecuritySettings:
+    def load_keys(self) -> Self:
         base_dir = Path(__file__).resolve().parent.parent.parent.parent
 
         if self.JWT_PRIVATE_KEY_PATH:
