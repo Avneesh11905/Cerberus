@@ -101,7 +101,11 @@ class LocalRegisterUseCase:
             )
             expires_in = get_settings().verification.OTP_EXPIRATION_SECONDS
 
-            if existing and existing.is_verified:
+            if (
+                existing
+                and existing.is_verified
+                and getattr(existing, "deleted_at", None) is None
+            ):
                 await self._logger.warning(
                     f"Registration failed: Email {anonymize_email(command.email)} already registered and verified"
                 )
@@ -142,7 +146,7 @@ class LocalRegisterUseCase:
 
             # 5. Save OTP to Redis for 15 minutes (resend window)
             # Use project_id in cache key to avoid collisions between tenants for the same email
-            email_hash = hashlib.sha256(command.email.encode()).hexdigest()
+            email_hash = hashlib.sha256(command.email.lower().encode()).hexdigest()
             cache_key = (
                 f"pending_reg:{str(command.project_id)}:{email_hash}"
                 if command.project_id

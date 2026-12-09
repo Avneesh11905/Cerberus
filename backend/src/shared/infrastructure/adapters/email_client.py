@@ -25,13 +25,14 @@ class ResendEmailClientAdapter(SharedEmailClientPort):
 
     def send_email(self, to: str, subject: str, html: str) -> None:
         """Dispatch a pre-rendered HTML email via the Resend API."""
-        params = {
+        params: dict[str, object] = {
             "from": self._from_email,
             "to": [to],
             "subject": subject,
             "html": html,
-            "reply_to": self._reply_to,
         }
+        if self._reply_to:
+            params["reply_to"] = self._reply_to
         resend.Emails.send(params)  # type: ignore
 
 

@@ -83,7 +83,7 @@ class LocalVerifyEmailUseCase:
                 await self._rate_limiter.record_failure(limit_key)
                 raise InvalidCredentialsException()
 
-            if user.is_verified:
+            if user.is_verified and getattr(user, "deleted_at", None) is None:
                 await self._logger.warning(
                     f"Verification failed: User {anonymize_email(command.email)} is already verified"
                 )
@@ -93,7 +93,7 @@ class LocalVerifyEmailUseCase:
                 raise InvalidCredentialsException()
 
             # 2. Increment attempt count atomically using the dedicated counter key
-            email_hash = hashlib.sha256(command.email.encode()).hexdigest()
+            email_hash = hashlib.sha256(command.email.lower().encode()).hexdigest()
             scope = str(command.project_id) if command.project_id else "global"
             attempt_key = f"otp_attempts:{scope}:{email_hash}"
             redis_key = (
@@ -163,7 +163,11 @@ class LocalVerifyEmailUseCase:
                 await self._rate_limiter.record_failure(limit_key)
                 raise InvalidTokenException()
 
-            # 6. Success! Mark the user as verified in PostgreSQL
+            # 6. Success! Restore if soft-deleted and mark verified in PostgreSQL
+            if getattr(user, "deleted_at", None) is not None:
+                await self.uow.user_command_repo.undelete_user(user.id)
+                user.deleted_at = None
+
             await self.uow.user_command_repo.verify_user_email(
                 user.id, name=payload.get("pending_name")
             )

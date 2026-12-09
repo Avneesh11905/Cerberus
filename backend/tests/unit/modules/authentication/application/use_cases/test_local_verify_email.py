@@ -167,3 +167,42 @@ async def test_local_verify_invalid_otp(use_case, mocks):
 
     with pytest.raises(InvalidTokenException):
         await use_case.execute(command)
+
+
+@pytest.mark.asyncio
+async def test_local_verify_restores_soft_deleted_user(use_case, mocks):
+    from datetime import datetime, UTC
+
+    command = LocalVerifyEmailCommand(
+        email="deleted@example.com", otp="123456", project_id=None, client_meta=None
+    )
+
+    user = UserIdentity(
+        id=uuid4(),
+        email=EmailAddress("deleted@example.com"),
+        is_verified=True,
+        deleted_at=datetime.now(UTC),
+        role=None,
+        project_id=None,
+        name="Test",
+        picture=None,
+    )
+    mocks["uow"].user_query_repo.find_by_email.return_value = user
+    mocks["cache"].increment_and_check_exceeds.return_value = False
+    mocks["cache"].get_dict.return_value = {
+        "otp_expires_at": int(time.time()) + 100,
+        "otp": hash_otp("123456"),
+        "pending_name": "Test",
+        "pending_password_hash": "new_hash",
+    }
+    mocks["uow"].refresh_token_repo.create.return_value = "token"
+
+    user_ret, token = await use_case.execute(command)
+
+    assert user_ret.id == user.id
+    assert token == "token"
+    mocks["uow"].user_command_repo.undelete_user.assert_called_once_with(user.id)
+    mocks["uow"].user_command_repo.verify_user_email.assert_called_once()
+    mocks["uow"].user_command_repo.update_password.assert_called_once_with(
+        user.id, "new_hash"
+    )

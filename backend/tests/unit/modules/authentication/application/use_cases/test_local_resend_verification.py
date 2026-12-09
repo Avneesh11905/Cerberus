@@ -140,3 +140,32 @@ async def test_resend_verification_turnstile_fail(use_case, mocks):
 
     with pytest.raises(TurnstileVerificationFailed):
         await use_case.execute(command)
+
+
+@pytest.mark.asyncio
+async def test_resend_verification_soft_deleted_verified_user(use_case, mocks):
+    from datetime import datetime, UTC
+
+    command = LocalResendVerificationCommand(
+        email="deleted@example.com",
+        project_id=None,
+        client_meta=None,
+        is_challenged=False,
+        turnstile_token=None,
+    )
+
+    mocks["cache"].get_dict.side_effect = [
+        None,
+        {"pending_password_hash": "hash", "pending_name": "Test"},
+    ]
+    mocks["cache"].incr.return_value = 1
+    mocks["uow"].user_query_repo.find_by_email.return_value = UserIdentity(
+        id=uuid4(),
+        email=EmailAddress("deleted@example.com"),
+        is_verified=True,
+        deleted_at=datetime.now(UTC),
+    )
+
+    await use_case.execute(command)
+
+    mocks["email_sender"].send_verification_email.assert_called_once()

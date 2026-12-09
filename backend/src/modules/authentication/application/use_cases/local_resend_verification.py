@@ -100,7 +100,7 @@ class LocalResendVerificationUseCase:
                     get_settings().verification.OTP_RESEND_COOLDOWN_SECONDS,
                 )
 
-            if user.is_verified:
+            if user.is_verified and getattr(user, "deleted_at", None) is None:
                 # Silently return to prevent email enumeration.
                 if command.is_challenged:
                     await self._rate_limiter.record_success(limit_key)

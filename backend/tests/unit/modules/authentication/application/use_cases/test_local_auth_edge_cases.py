@@ -106,6 +106,7 @@ async def test_resend_user_verified_challenged(resend_mocks):
 
     user = MagicMock()
     user.is_verified = True
+    user.deleted_at = None
     resend_mocks["uow"].user_query_repo.find_by_email.return_value = user
 
     usecase = LocalResendVerificationUseCase(**resend_mocks)
@@ -191,6 +192,7 @@ async def test_verify_user_not_found_challenged(verify_mocks):
 async def test_verify_user_already_verified_challenged(verify_mocks):
     user = MagicMock()
     user.is_verified = True
+    user.deleted_at = None
     verify_mocks["uow"].user_query_repo.find_by_email.return_value = user
     usecase = LocalVerifyEmailUseCase(**verify_mocks)
     cmd = LocalVerifyEmailCommand(
@@ -243,3 +245,62 @@ async def test_verify_otp_mismatch_challenged(verify_mocks):
     with pytest.raises(InvalidTokenException):
         await usecase.execute(cmd)
     verify_mocks["rate_limiter"].record_captcha_success.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_local_register_allows_soft_deleted_verified_user():
+    from datetime import datetime, UTC
+    from uuid import uuid4
+
+    from src.modules.authentication.application.commands import LocalRegisterCommand
+    from src.modules.authentication.application.use_cases.local_register import (
+        LocalRegisterUseCase,
+    )
+    from src.modules.authentication.domain.entities import UserIdentity
+    from src.shared.domain.value_objects import EmailAddress
+
+    uow = AsyncMock()
+    uow.__aenter__.return_value = uow
+    deleted_user = UserIdentity(
+        id=uuid4(),
+        email=EmailAddress("deleted@example.com"),
+        is_verified=True,
+        project_id=uuid4(),
+        deleted_at=datetime.now(UTC),
+    )
+    uow.user_query_repo.find_by_email.return_value = deleted_user
+
+    hasher = AsyncMock()
+    hasher.hash_password.return_value = "hashed_pw"
+    email_sender = AsyncMock()
+    cache = AsyncMock()
+    role_provisioning = AsyncMock()
+    role_provisioning.determine_default_role.return_value = "user"
+
+    usecase = LocalRegisterUseCase(
+        uow=uow,
+        hasher=hasher,
+        logger=AsyncMock(),
+        email_sender=email_sender,
+        cache=cache,
+        rate_limiter=AsyncMock(),
+        turnstile=AsyncMock(),
+        analytics=MagicMock(),
+        role_provisioning=role_provisioning,
+    )
+
+    expires_in = await usecase.execute(
+        LocalRegisterCommand(
+            email="deleted@example.com",
+            password="StrongPassword123!",
+            name="Test User",
+            project_id=deleted_user.project_id,
+            client_meta=None,
+            is_challenged=False,
+        )
+    )
+
+    assert expires_in > 0
+    uow.user_command_repo.create_user_with_password.assert_not_called()
+    cache.set_dict.assert_called_once()
+    email_sender.send_verification_email.assert_called_once()
