@@ -1,3 +1,6 @@
+from .account_disabled_exception import (
+    AccountDisabledException as AccountDisabledException,
+)
 from .auth_base_exception import AuthBaseException as AuthBaseException
 from .email_already_registered_exception import (
     EmailAlreadyRegisteredException as EmailAlreadyRegisteredException,

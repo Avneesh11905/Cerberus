@@ -17,6 +17,7 @@ from src.modules.authentication.application.ports.authentication_unit_of_work im
 )
 from src.modules.authentication.application.utils import format_device_info
 from src.modules.authentication.domain.entities import UserIdentity
+from src.modules.authentication.domain.exceptions import AccountDisabledException
 from src.modules.authorization.application.services.role_provisioning import (
     RoleProvisioningService,
 )
@@ -182,6 +183,12 @@ class ProjectUserOAuthCallbackUseCase[SessionType, RequestType]:
                 command.provider, oauth_sub, project_id=command.project_id
             )
             if user:
+                if (
+                    getattr(user, "deleted_at", None) is None
+                    and getattr(user, "is_active", True) is False
+                ):
+                    raise AccountDisabledException()
+
                 if getattr(user, "deleted_at", None) is not None:
                     await self.uow.user_command_repo.undelete_user(user.id)
                     user.deleted_at = None
@@ -210,6 +217,12 @@ class ProjectUserOAuthCallbackUseCase[SessionType, RequestType]:
                 email, project_id=command.project_id
             )
             if user:
+                if (
+                    getattr(user, "deleted_at", None) is None
+                    and getattr(user, "is_active", True) is False
+                ):
+                    raise AccountDisabledException()
+
                 if getattr(user, "deleted_at", None) is not None:
                     await self.uow.user_command_repo.undelete_user(user.id)
                     user.deleted_at = None

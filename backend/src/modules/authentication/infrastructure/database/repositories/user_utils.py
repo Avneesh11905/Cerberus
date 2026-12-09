@@ -16,6 +16,7 @@ def to_identity(user: User | Tenant) -> UserIdentity:
         id=user.id,
         email=EmailAddress(user.email),
         is_verified=user.is_verified,
+        is_active=getattr(user, "is_active", True),
         role=getattr(user, "role", None),
         project_id=getattr(user, "project_id", None),
         name=user.name,

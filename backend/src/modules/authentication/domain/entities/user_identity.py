@@ -19,6 +19,7 @@ class UserIdentity:
     id: UUID
     email: EmailAddress
     is_verified: bool
+    is_active: bool = True
     role: GlobalRole | str | None = None
     project_id: UUID | None = None
     name: str | None = None

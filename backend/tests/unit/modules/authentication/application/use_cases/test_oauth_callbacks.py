@@ -242,3 +242,29 @@ async def test_tenant_oauth_exact_match(tenant_use_case, mocks):
 
     assert user_ret.id == user.id
     assert is_new is False
+
+
+@pytest.mark.asyncio
+async def test_project_oauth_disabled_user_raises(project_use_case, mocks):
+    from src.modules.authentication.domain.exceptions import AccountDisabledException
+
+    command = ProjectUserOAuthCallbackCommand(
+        provider="google",
+        project_id=uuid4(),
+        request=MagicMock(),
+        client_meta=ClientMetadata(ip_address="1.1.1.1", user_agent="test"),
+    )
+
+    mocks["oauth_service"].exchange_code_for_user_info.return_value = MockUserInfo()
+    mocks["role_provisioning"].determine_default_role.return_value = "member"
+    mocks["uow"].user_query_repo.find_by_oauth.return_value = UserIdentity(
+        id=uuid4(),
+        email=EmailAddress("disabled@example.com"),
+        is_verified=True,
+        is_active=False,
+        deleted_at=None,
+        project_id=command.project_id,
+    )
+
+    with pytest.raises(AccountDisabledException):
+        await project_use_case.execute(command)

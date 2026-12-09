@@ -1,12 +1,14 @@
+from pydantic import BaseModel
+
 from src.modules.users.presentation.api.schemas.user_profile_res import UserProfileRes
 
-from pydantic import (
-    BaseModel,
-)
+
+class ProjectUserRes(UserProfileRes):
+    is_active: bool = True
 
 
 class PaginatedProjectUsersRes(BaseModel):
-    items: list[UserProfileRes]
+    items: list[ProjectUserRes]
     total: int
     page: int
     size: int

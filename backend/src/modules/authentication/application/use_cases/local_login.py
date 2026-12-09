@@ -21,6 +21,7 @@ from src.modules.authentication.application.utils import (
 )
 from src.modules.authentication.domain.entities import UserIdentity
 from src.modules.authentication.domain.exceptions import (
+    AccountDisabledException,
     InvalidCredentialsException,
     UnverifiedEmailException,
 )
@@ -197,6 +198,28 @@ class LocalLoginUseCase:
                     else None,
                 )
                 raise InvalidCredentialsException()
+
+            # Block accounts explicitly deactivated by project owner / admin
+            if (
+                getattr(user, "deleted_at", None) is None
+                and getattr(user, "is_active", True) is False
+            ):
+                await self._logger.warning(
+                    f"Login failed: Account {user.id} is disabled"
+                )
+                if command.is_challenged:
+                    await self._rate_limiter.record_captcha_success(limit_key)
+                await self._rate_limiter.record_failure(limit_key)
+                self._analytics.record_event(
+                    project_id=command.project_id,
+                    tenant_id=user.id if not command.project_id else None,
+                    event_type="LOGIN_FAILED",
+                    user_id=user.id if command.project_id else None,
+                    metadata=dataclasses.asdict(command.client_meta)
+                    if command.client_meta
+                    else None,
+                )
+                raise AccountDisabledException()
 
             # Restore user if soft deleted
             if getattr(user, "deleted_at", None) is not None:

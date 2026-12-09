@@ -12,6 +12,7 @@ from src.core.exceptions import (
     TurnstileVerificationFailed,
 )
 from src.modules.authentication.domain.exceptions import (
+    AccountDisabledException,
     AuthBaseException,
     CSRFValidationException,
     EmailAlreadyRegisteredException,
@@ -56,6 +57,11 @@ AUTH_EXCEPTION_STATUS_MAP: dict[type[AuthBaseException], ExceptionMetadata] = {
         status_code=status.HTTP_409_CONFLICT,
         dev_detail="Registration failed. Email is already in use.",
         prod_detail="Registration failed.",
+    ),
+    AccountDisabledException: ExceptionMetadata(
+        status_code=status.HTTP_403_FORBIDDEN,
+        dev_detail="Account is disabled.",
+        prod_detail="Account is disabled.",
     ),
     InvalidCredentialsException: ExceptionMetadata(
         status_code=status.HTTP_401_UNAUTHORIZED,

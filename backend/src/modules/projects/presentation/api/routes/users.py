@@ -1,6 +1,4 @@
 from uuid import UUID
-from src.modules.users.presentation.api.schemas.user_profile_res import UserProfileRes
-
 from fastapi import APIRouter
 
 from src.modules.authorization.presentation.api.dependencies.roles import (
@@ -18,6 +16,7 @@ from src.modules.projects.application.queries.project_queries import (
 )
 from src.modules.projects.presentation.api.schemas import (
     PaginatedProjectUsersRes,
+    ProjectUserRes,
     ProjectUserStatusUpdateReq,
     ProjectUserStatusUpdateRes,
     UserClaimsOverrideReq,
@@ -56,7 +55,7 @@ async def list_tenant_users(
     users = dto.users
     total = dto.total
     return PaginatedProjectUsersRes(
-        items=[UserProfileRes.model_validate(u) for u in users],
+        items=[ProjectUserRes.model_validate(u) for u in users],
         total=total,
         page=page,
         size=size,
@@ -86,7 +85,7 @@ async def list_project_users(
     users = dto.users
     total = dto.total
     return PaginatedProjectUsersRes(
-        items=[UserProfileRes.model_validate(u) for u in users],
+        items=[ProjectUserRes.model_validate(u) for u in users],
         total=total,
         page=page,
         size=size,

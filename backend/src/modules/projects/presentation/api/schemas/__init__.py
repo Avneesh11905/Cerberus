@@ -12,7 +12,7 @@ from .project_name_update_req import ProjectNameUpdateReq
 from .project_secrets_res import ProjectSecretsRes
 from .project_user_status_update_req import ProjectUserStatusUpdateReq
 from .project_user_status_update_res import ProjectUserStatusUpdateRes
-from .paginated_project_users_res import PaginatedProjectUsersRes
+from .paginated_project_users_res import PaginatedProjectUsersRes, ProjectUserRes
 from .paginated_projects_res import PaginatedProjectsRes
 from .project_rotate_api_key_res import ProjectRotateApiKeyRes
 from .project_rotate_rsa_keys_res import ProjectRotateRsaKeysRes
@@ -39,6 +39,7 @@ __all__ = [
     "ProjectRotateApiKeyRes",
     "ProjectRotateRsaKeysRes",
     "ProjectSecretsRes",
+    "ProjectUserRes",
     "ProjectUserStatusUpdateReq",
     "ProjectUserStatusUpdateRes",
     "ProviderConfig",

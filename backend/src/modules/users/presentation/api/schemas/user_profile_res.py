@@ -15,7 +15,6 @@ class UserProfileRes(BaseModel):
     name: str | None = None
     picture: str | None = None
     role: str | None = None
-    is_active: bool = True
     last_login: datetime | None = None
     receive_updates: bool
     login_methods: list[str]
